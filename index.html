@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Pixel Board</title>
+<style>
+body {
+    margin:0;
+    background:#222;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+#toolbar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: white;
+    padding: 10px;
+    border: 2px solid black;
+    z-index: 10;
+}
+canvas {
+    background: white;
+    box-shadow: 0 0 20px black;
+}
+</style>
+</head>
+<body>
+<div id="toolbar">
+    <input type="color" id="color" value="#ff0000"><br><br>
+    <button onclick="toggleGrid()">Сітка: ВКЛ</button>
+</div>
+<canvas id="c"></canvas>
+<script>
+let canvas = document.getElementById("c");
+let ctx = canvas.getContext("2d");
+// 🔥 менше клітинок = більші пікселі
+let GRID = 50;
+let SIZE = Math.min(window.innerWidth, window.innerHeight) * 0.9;
+canvas.width = SIZE;
+canvas.height = SIZE;
+let cell = SIZE / GRID;
+let pixels = [];
+let showGrid = true;
+// 🔄 загрузка
+async function load(){
+    let res = await fetch("/pixels");
+    pixels = await res.json();
+    draw();
+}
+setInterval(load, 1000);
+load();
+// 🎨 малювання
+function draw(){
+    ctx.clearRect(0,0,SIZE,SIZE);
+    // пікселі
+    pixels.forEach(p=>{
+        ctx.fillStyle = p[2];
+        ctx.fillRect(p[0]*cell, p[1]*cell, cell, cell);
+    });
+    // 🧩 сітка (тонка)
+    if(showGrid){
+        ctx.strokeStyle = "black";
+        ctx.lineWidth = 0.5;
+        for(let i=0;i<=GRID;i++){
+            let pos = i * cell;
+            ctx.beginPath();
+            ctx.moveTo(pos,0);
+            ctx.lineTo(pos,SIZE);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0,pos);
+            ctx.lineTo(SIZE,pos);
+            ctx.stroke();
+        }
+    }
+}
+// 🖱 клік
+canvas.onclick = async (e)=>{
+    let rect = canvas.getBoundingClientRect();
+    let x = Math.floor((e.clientX - rect.left) / cell);
+    let y = Math.floor((e.clientY - rect.top) / cell);
+    let color = document.getElementById("color").value;
+    await fetch("/place", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({x,y,color})
+    });
+    load();
+};
+// 🔘 перемикання сітки
+function toggleGrid(){
+    showGrid = !showGrid;
+    document.querySelector("button").innerText =
+        "Сітка: " + (showGrid ? "ВКЛ" : "ВИКЛ");
+    draw();
+}
+</script>
+</body>
+</html>
